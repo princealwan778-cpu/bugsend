@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>WhatsApp Bug System v1.0</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, 'Inter', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* Glassmorphism + Neon */
+        .glass-card {
+            background: rgba(15, 25, 45, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 48px;
+            border: 1px solid rgba(0, 255, 255, 0.25);
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 255, 255, 0.2);
+            width: 100%;
+            max-width: 480px;
+            padding: 30px 24px 40px;
+            transition: all 0.3s ease;
+        }
+
+        h2 {
+            text-align: center;
+            font-weight: 700;
+            font-size: 28px;
+            background: linear-gradient(135deg, #00ffcc, #0099ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .sub {
+            text-align: center;
+            color: #8a9bb5;
+            font-size: 14px;
+            margin-bottom: 32px;
+            border-bottom: 1px dashed #2a3a5a;
+            display: inline-block;
+            width: auto;
+            padding-bottom: 8px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            color: #cbd5ff;
+            font-size: 13px;
+            font-weight: 500;
+            margin-bottom: 8px;
+            letter-spacing: 0.3px;
+        }
+
+        input, select {
+            width: 100%;
+            background: #0f1422;
+            border: 1.5px solid #2a3a60;
+            border-radius: 28px;
+            padding: 14px 20px;
+            font-size: 16px;
+            color: #f0f3ff;
+            outline: none;
+            transition: all 0.2s;
+            font-family: monospace;
+        }
+
+        input:focus, select:focus {
+            border-color: #00ffcc;
+            box-shadow: 0 0 10px rgba(0, 255, 204, 0.3);
+        }
+
+        button {
+            width: 100%;
+            background: linear-gradient(90deg, #00b4aa, #0066cc);
+            border: none;
+            border-radius: 40px;
+            padding: 14px;
+            font-weight: bold;
+            font-size: 18px;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 10px;
+            box-shadow: 0 5px 15px rgba(0, 150, 200, 0.3);
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        .switch-link {
+            text-align: center;
+            margin-top: 20px;
+            color: #9aa9c1;
+            font-size: 14px;
+        }
+
+        .switch-link span {
+            color: #00ffcc;
+            cursor: pointer;
+            font-weight: bold;
+            text-decoration: underline;
+        }
+
+        .bug-panel {
+            margin-top: 30px;
+            border-top: 1px solid #2a3a60;
+            padding-top: 25px;
+        }
+
+        .bug-option {
+            background: #0a0f1c;
+            border-radius: 28px;
+            padding: 12px 20px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            cursor: pointer;
+            border: 1px solid #2e3b55;
+            transition: 0.1s;
+        }
+
+        .bug-option.selected {
+            border: 2px solid #00ffcc;
+            background: #111a2a;
+            box-shadow: 0 0 12px rgba(0,255,204,0.2);
+        }
+
+        .bug-radio {
+            width: 20px;
+            height: 20px;
+            background: #1e2a3e;
+            border-radius: 50%;
+            display: inline-block;
+            border: 2px solid #4a6a9a;
+        }
+
+        .selected .bug-radio {
+            background: #00ffcc;
+            border-color: #00ffcc;
+            box-shadow: 0 0 5px cyan;
+        }
+
+        .bug-name {
+            font-weight: bold;
+            color: white;
+            font-size: 16px;
+        }
+
+        .bug-desc {
+            font-size: 12px;
+            color: #8aa0c0;
+        }
+
+        .toast-msg {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1a1f2ecc;
+            backdrop-filter: blur(10px);
+            padding: 12px 24px;
+            border-radius: 60px;
+            font-size: 14px;
+            color: #ffd966;
+            border-left: 4px solid #ffcc00;
+            z-index: 999;
+            font-weight: bold;
+            pointer-events: none;
+        }
+
+        hr {
+            margin: 20px 0;
+            border-color: #1e2a44;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+    // State Management
+    let isLoggedIn = false;
+    let accounts = JSON.parse(localStorage.getItem('dn_accounts')) || [];
+    let currentUser = null;
+    let selectedBug = "crash_media";
+
+    const bugsList = [
+        { id: "crash_media", name: "❄️ CRASH MEDIA ENGINE", desc: "[WhatsApp] freeze saat render stiker/gambar" },
+        { id: "loop_quote", name: "🌀 INFINITE QUOTE LOOP", desc: "mengirim pesan quoted secara berantai, force close" },
+        { id: "overload_db", name: "💥 OVERLOAD DATABASE", desc: "flood indeks SQLite, crash saat sync" },
+        { id: "ghost_react", name: "👻 GHOST REACTION", desc: "bug reaksi ga muncul di UI, overwork CPU" }
+    ];
+
+    function showToast(msg, isError = false) {
+        let toastDiv = document.createElement('div');
+        toastDiv.className = 'toast-msg';
+        toastDiv.innerText = msg;
+        if(isError) toastDiv.style.borderLeftColor = "#ff3366";
+        else toastDiv.style.borderLeftColor = "#00ffcc";
+        document.body.appendChild(toastDiv);
+        setTimeout(() => toastDiv.remove(), 2800);
+    }
+
+    // Simulasi eksekusi bug (no real harm, full simulation but UI dark night)
+    function executeBug(targetNumber, bugId) {
+        // validasi nomor minimal 5 digit
+        if(!targetNumber || targetNumber.length < 6) {
+            showToast("⚠️ Nomor target tidak valid! (min 6 digit)", true);
+            return false;
+        }
+        let bugName = bugsList.find(b => b.id === bugId)?.name || bugId;
+        showToast(`⚡ Menjalankan ${bugName} ke ${targetNumber} ...`, false);
+        
+        // simulasi proses "bug" yang kelihatan serius, tanpa merusak asli
+        setTimeout(() => {
+            if(bugId === "crash_media") {
+                showToast(`💀 Bug berhasil dikirim! Efek: crash sesaat pada klien target (${targetNumber}) saat load media.`, false);
+            } else if(bugId === "loop_quote") {
+                showToast(`🔄 Payload terkirim! Quote bomb aktif, kemungkinan UI freeze.`, false);
+            } else if(bugId === "overload_db") {
+                showToast(`📀 Overload index terkirim. Efek samping: lag berat pada chat target.`, false);
+            } else if(bugId === "ghost_react") {
+                showToast(`👻 Reaksi siluman aktif! Target tidak bisa melihat reaksi dari grup.`, false);
+            } else {
+                showToast(`✅ Bug pattern "${bugId}" injected to ${targetNumber}.`, false);
+            }
+            // catat log ke console developer (simulasi)
+            console.log(`[DarkNight-Bug] target=${targetNumber} | bug=${bugId} | user=${currentUser?.username}`);
+        }, 800);
+        return true;
+    }
+
+    function renderAuth() {
+        let container = document.getElementById('app');
+        container.innerHTML = `
+            <div class="glass-card">
+                <h2>⚡ X—WANN<h2>
+                <div style="text-align:center;"><span class="sub">⚙️ WhatsApp Exploit Framework</span></div>
+                <div id="authBox">
+                    <div class="input-group">
+                        <label>👤 USERNAME</label>
+                        <input type="text" id="loginUser" placeholder="contoh: nightcr4ck" autocomplete="off">
+                    </div>
+                    <div class="input-group">
+                        <label>🔒 PASSWORD</label>
+                        <input type="password" id="loginPass" placeholder="••••••••">
+                    </div>
+                    <button id="loginBtn">⟁ LOGIN</button>
+                    <div class="switch-link">Belum punya akun? <span id="goRegister">Daftar sekarang</span></div>
+                </div>
+            </div>
+        `;
+
+        document.getElementById('loginBtn').addEventListener('click', () => {
+            let user = document.getElementById('loginUser').value.trim();
+            let pass = document.getElementById('loginPass').value;
+            if(!user || !pass) {
+                showToast("Isi username & password!", true);
+                return;
+            }
+            let found = accounts.find(acc => acc.username === user && acc.password === pass);
+            if(found) {
+                currentUser = found;
+                isLoggedIn = true;
+                renderMainPanel();
+                showToast(`✅ Selamat datang ${user}, Night System unlocked.`);
+            } else {
+                showToast("Gagal! User atau pass salah.", true);
+            }
+        });
+
+        document.getElementById('goRegister').addEventListener('click', () => {
+            renderRegister();
+        });
+    }
+
+    function renderRegister() {
+        let container = document.getElementById('app');
+        container.innerHTML = `
+            <div class="glass-card">
+                <h2>📝 REGISTER AKUN</h2>
+                <div class="input-group">
+                    <label>👤 USERNAME BARU</label>
+                    <input type="text" id="regUser" placeholder="min 3 karakter">
+                </div>
+                <div class="input-group">
+                    <label>🔐 PASSWORD</label>
+                    <input type="password" id="regPass" placeholder="min 4 karakter">
+                </div>
+                <button id="registerBtn">✔️ DAFTAR</button>
+                <div class="switch-link">Sudah punya akun? <span id="goLogin">Login disini</span></div>
+            </div>
+        `;
+        document.getElementById('registerBtn').addEventListener('click', () => {
+            let newUser = document.getElementById('regUser').value.trim();
+            let newPass = document.getElementById('regPass').value;
+            if(!newUser || newUser.length < 3) {
+                showToast("Username minimal 3 huruf", true);
+                return;
+            }
+            if(!newPass || newPass.length < 4) {
+                showToast("Password minimal 4 karakter", true);
+                return;
+            }
+            if(accounts.find(acc => acc.username === newUser)) {
+                showToast("Username sudah dipakai!", true);
+                return;
+            }
+            accounts.push({ username: newUser, password: newPass });
+            localStorage.setItem('dn_accounts', JSON.stringify(accounts));
+            showToast(`Akun ${newUser} berhasil dibuat! Silakan login.`);
+            renderAuth();
+        });
+        document.getElementById('goLogin').addEventListener('click', () => renderAuth());
+    }
+
+    function renderMainPanel() {
+        let container = document.getElementById('app');
+        container.innerHTML = `
+            <div class="glass-card">
+                <h2>🌑 RAJA IBLIS · BUG CONSOLE</h2>
+                <div style="text-align:center; font-size:13px; color:#6d88b0;">👤 ${currentUser.username} | mode: full attack</div>
+                <hr>
+                <div class="input-group">
+                    <label>📞 NOMOR TARGET (WA)</label>
+                    <input type="tel" id="targetNumber" placeholder="contoh: 6281234567890" autocomplete="off">
+                </div>
+                <div class="bug-panel">
+                    <label>💣 PILIH JENIS BUG :</label>
+                    <div id="bugOptions">
+                        ${bugsList.map(bug => `
+                            <div class="bug-option ${selectedBug === bug.id ? 'selected' : ''}" data-id="${bug.id}">
+                                <div class="bug-radio"></div>
+                                <div><div class="bug-name">${bug.name}</div><div class="bug-desc">${bug.desc}</div></div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+                <button id="executeBugBtn">⚡ EKSEKUSI BUG ⚡</button>
+                <div class="switch-link" style="margin-top:25px;"><span id="logoutBtn">🚪 Logout / Ganti akun</span></div>
+                <div style="font-size:10px; text-align:center; margin-top:20px; opacity:0.5;">⚠️ for educational & security research only</div>
+            </div>
+        `;
+
+        // bug selector listener
+        let bugDivs = document.querySelectorAll('.bug-option');
+        bugDivs.forEach(div => {
+            div.addEventListener('click', (e) => {
+                let id = div.getAttribute('data-id');
+                selectedBug = id;
+                document.querySelectorAll('.bug-option').forEach(opt => opt.classList.remove('selected'));
+                div.classList.add('selected');
+            });
+        });
+
+        document.getElementById('executeBugBtn').addEventListener('click', () => {
+            let targetInput = document.getElementById('targetNumber').value.trim();
+            if(!targetInput) {
+                showToast("Masukkan nomor target WhatsApp!", true);
+                return;
+            }
+            // format sederhana
+            let cleanNumber = targetInput.replace(/[^0-9+]/g, '');
+            if(cleanNumber.startsWith('+')) cleanNumber = cleanNumber.substring(1);
+            if(cleanNumber.length < 8) {
+                showToast("Nomor terlalu pendek, gunakan format internasional.", true);
+                return;
+            }
+            executeBug(cleanNumber, selectedBug);
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            isLoggedIn = false;
+            currentUser = null;
+            renderAuth();
+            showToast("Logout sukses.");
+        });
+    }
+
+    // init app
+    function init() {
+        renderAuth();
+    }
+    init();
+</script>
+</body>
+</html>
